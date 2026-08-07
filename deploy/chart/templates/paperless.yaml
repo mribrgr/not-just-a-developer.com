@@ -14,7 +14,13 @@ spec:
     spec:
       containers:
         - name: paperless
-          image: ghcr.io/paperless-ngx/paperless-ngx:latest
+          # GEPINNT (2026-08-07). Vorher :latest mit pullPolicy Always — beim
+          # Cluster-Neuaufbau zog der Node dadurch eine neuere paperless-Version,
+          # die PAPERLESS_SECRET_KEY zwingend verlangt, und der Pod lief in
+          # CrashLoopBackOff. Mit :latest ist ein Rebuild nie reproduzierbar.
+          # 3.0.5 = die Version, die am 2026-08-07 lief
+          # (Digest sha256:65a4cabf0169ea7fbd90ab7bb28ba3f8b5909613635acda1a03ad606f34b456b).
+          image: ghcr.io/paperless-ngx/paperless-ngx:3.0.5
           ports:
             - containerPort: 8000
           envFrom:
