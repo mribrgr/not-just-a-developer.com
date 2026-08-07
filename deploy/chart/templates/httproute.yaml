@@ -1,0 +1,40 @@
+{{- if .Values.ingress.enabled -}}
+{{- /*
+  Ersetzt templates/ingress.yaml (2026-08-07, Umstieg von traefik auf die
+  Gateway API). Hängt sich an das zentrale Gateway `main` im Namespace default,
+  das im mschuett-lab-Repo definiert ist (charts/root-app/templates/gateway.yaml)
+  — dort stehen auch die TLS-Listener und die Zertifikatsnamen.
+
+  Pro Host eine eigene HTTPRoute: eine Route kann zwar mehrere `hostnames`
+  führen, aber die `rules` lassen sich NICHT nach Hostname unterscheiden — und
+  hier zeigt jeder Host auf einen anderen Backend-Service.
+
+  Die Werte kommen unverändert aus `.Values.ingress.hosts`, damit dieselbe
+  Struktur wie vorher gepflegt wird. `.Values.ingress.tls` wird nicht mehr
+  gelesen: TLS terminiert am Gateway.
+*/ -}}
+{{- range .Values.ingress.hosts }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .host | replace "." "-" }}
+spec:
+  parentRefs:
+    - name: main
+      namespace: default
+      kind: Gateway
+  hostnames:
+    - {{ .host | quote }}
+  rules:
+  {{- range .paths }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ .path }}
+      backendRefs:
+        - name: {{ if eq .backend.serviceName "mauritiusberger-de" }}{{ $.Chart.Name }}{{ else }}{{ .backend.serviceName }}{{ end }}
+          port: {{ .backend.servicePort }}
+  {{- end }}
+{{- end }}
+{{- end -}}
