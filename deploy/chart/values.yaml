@@ -70,7 +70,18 @@ velero:
       volumeMounts:
         - mountPath: /target
           name: plugins
-  
+    # Zweites Ziel: Garage im Cluster (Namespace backup-store), von dort HOLT das
+    # NAS die Backups ab. Garage spricht S3, also braucht velero das AWS-Plugin —
+    # ohne diesen initContainer scheitert die BSL `staging` mit
+    # "unable to find plugin for provider aws".
+    # Design: nix-config/docs/superpowers/specs/2026-08-26-velero-nas-mirror-design.md
+    - name: velero-plugin-for-aws
+      image: velero/velero-plugin-for-aws:v1.13.0
+      imagePullPolicy: IfNotPresent
+      volumeMounts:
+        - mountPath: /target
+          name: plugins
+
   configuration:
     backupStorageLocation:
     - name: default
@@ -80,6 +91,34 @@ velero:
         resourceGroup: ForMauritius
         storageAccount: azureresticbackup
         storageAccountKeyEnvVar: AZURE_STORAGE_ACCOUNT_ACCESS_KEY
+    # Zwischenlager für den NAS-Mirror. Bleibt `default: false` — der reguläre
+    # Weg ist weiter Azure, hier landet nur eine zweite, Azure-unabhängige Kopie.
+    - name: staging
+      # ⚠️ `aws` ist hier der Name des velero-PLUGINS, nicht des Anbieters. Das
+      # Plugin spricht S3, und Garage spricht S3 — ein `provider: s3`/`minio`/
+      # `garage` gibt es bei velero nicht. Es geht KEIN Byte zu Amazon: der
+      # Endpunkt unten ist ein Service in diesem Cluster, `region` ist ein
+      # frei gewählter String (er fließt nur in die S3-Signatur ein), und die
+      # Credentials sind die GK…-Keys der Garage im AWS-Dateiformat.
+      # Die Plugin-Doku nennt genau diesen Weg: „s3Url … primarily for local
+      # storage services like MinIO".
+      provider: aws
+      bucket: velero
+      default: false
+      accessMode: ReadWrite
+      credential:
+        # Von nix gerendert: mschuett-lab/modules/backup-store.nix schreibt das
+        # Secret aus agenix (Schlüssel `cloud`, AWS-Credential-Dateiformat).
+        name: velero-staging-credentials
+        key: cloud
+      config:
+        region: garage
+        s3Url: http://backup-store.backup-store.svc.cluster.local:3900
+        s3ForcePathStyle: "true"
+        # ⚠️ MUSS leer sein. Default des AWS-Plugins ist CRC32; fremde
+        # S3-Implementierungen lehnen die Checksum-Header verbreitet ab. Leer
+        # heißt laut Plugin-Doku: keine Checksumme im Request-Header.
+        checksumAlgorithm: ""
     volumeSnapshotLocation:
     - name: default
       provider: azure
@@ -100,4 +139,25 @@ velero:
       template:
         ttl: "720h"
         defaultVolumesToFsBackup: true
+        # Der Store würde sich sonst selbst sichern: dieser Schedule hat kein
+        # includedNamespaces und defaultVolumesToFsBackup, also ist jede neue PVC
+        # automatisch drin — auch die des Zwischenlagers. Zusätzlich trägt dessen
+        # PVC das Label velero.io/exclude-from-backup (das Label wirkt nur auf das
+        # Objekt, das es trägt, deshalb beides).
+        excludedNamespaces:
+          - backup-store
+
+    # Zweiter Lauf in das Cluster-Zwischenlager. 03:00, damit er dem
+    # Azure-Backup um 02:00 nicht ins Gehege kommt; das NAS zieht um 05:00.
+    # TTL kurz mit Absicht: das Zwischenlager kostet netcup-Platz, die Historie
+    # hält das NAS über ZFS-Snapshots.
+    nas-mirror:
+      disabled: false
+      schedule: "0 3 * * *"
+      template:
+        storageLocation: staging
+        ttl: "168h"
+        defaultVolumesToFsBackup: true
+        excludedNamespaces:
+          - backup-store
 

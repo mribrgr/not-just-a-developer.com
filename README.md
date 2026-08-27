@@ -2,8 +2,8 @@
 
 This is just a blog from not just a developer.
 
-
 ## References
+
 - static site generator [zola][1]
 - theme [radion][2]
 - font [JetBrains Mono][3], but downloaded via [google fonts][4]
@@ -13,12 +13,12 @@ This is just a blog from not just a developer.
 [3]: https://github.com/JetBrains/JetBrainsMono
 [4]: https://fonts.google.com/specimen/JetBrains+Mono
 
-
 ## Ghostfolio
 
 Ghostfolio is also installed. If I ever (and I'll probably have this again) lose my key, here's how to generate a new one:
 
 log into postgresql pod:
+
 ```bash
 kubectl exec -it postgres-5cb99454c-abcde -- bash
 psql -U user -d ghostfolio-db
@@ -39,4 +39,12 @@ echo -n "$ACCESS_TOKEN" | openssl dgst -sha512 -hmac "$ACCESS_TOKEN_SALT"
 UPDATE "User"
 SET "accessToken" = '<128 hex chars>', "updatedAt" = now()
 WHERE id = '<my-user-id>';
+```
+
+## Install paperless
+
+It's necessary to create the db for paperless
+
+```shell
+kubectl exec -it postgres-5cb99454c-pm2vb -- psql -U user -d ghostfolio-db -c "CREATE DATABASE \"paperless-db\" OWNER \"user\";"
 ```
