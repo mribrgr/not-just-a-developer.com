@@ -15,6 +15,15 @@ spec:
       containers:
         - name: grocy
           image: lscr.io/linuxserver/grocy:latest
+          env:
+            # grocy 4.7 hat die Auth-Middleware nach Grocy\Middleware\Auth\
+            # verschoben. Die config.php im PVC (beim Erststart erzeugt) nennt
+            # noch den alten Namen -> HTTP 500 "AUTH_CLASS ... does not exist"
+            # (2026-10-19, nach Pull von :latest beim Neustart). GROCY_<NAME>
+            # aus der Umgebung hat Vorrang vor config.php
+            # (helpers/extensions.php, Setting()).
+            - name: GROCY_AUTH_CLASS
+              value: 'Grocy\Middleware\Auth\DefaultAuthMiddleware'
           ports:
             - containerPort: 80
           resources:
