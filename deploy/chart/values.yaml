@@ -31,13 +31,6 @@ ingress:
           backend:
             serviceName: ghostfolio
             servicePort: 3333
-    - host: paperless.mauritiusberger.de
-      paths:
-        - path: /
-          pathType: Prefix
-          backend:
-            serviceName: paperless-web
-            servicePort: 8000
   tls:
     - secretName: mauritiusberger-de-tls
       hosts:
@@ -48,9 +41,6 @@ ingress:
     - secretName: ghostfolio-mauritiusberger-de-tls
       hosts:
         - ghostfolio.mauritiusberger.de
-    - secretName: paperless-mauritiusberger-de-tls
-      hosts:
-        - paperless.mauritiusberger.de
 
 velero:
   initContainers:

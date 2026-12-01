@@ -41,10 +41,7 @@ SET "accessToken" = '<128 hex chars>', "updatedAt" = now()
 WHERE id = '<my-user-id>';
 ```
 
-## Install paperless
+## Paperless
 
-It's necessary to create the db for paperless
-
-```shell
-kubectl exec -it postgres-5cb99454c-pm2vb -- psql -U user -d ghostfolio-db -c "CREATE DATABASE \"paperless-db\" OWNER \"user\";"
-```
+Läuft seit 2026-12-01 auf dem NAS (nix-config: `homelab/modules/features/nas-paperless.nix`),
+nicht mehr in diesem Chart.
