@@ -3,7 +3,9 @@ kind: Deployment
 metadata:
   name: paperless
 spec:
-  replicas: 1
+  # 0 seit 2026-12-01: Stand eingefroren für den Umzug aufs NAS (nix-config,
+  # homelab/modules/features/nas-paperless.nix). Wird danach ganz entfernt.
+  replicas: 0
   selector:
     matchLabels:
       app: paperless
